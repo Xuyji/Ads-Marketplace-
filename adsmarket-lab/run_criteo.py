@@ -1,6 +1,6 @@
 """Run the real-data study in docs/criteo_protocol.md and write outputs/criteo/.
 
-    python run_criteo.py PATH/criteo-research-uplift-v2.1.csv.gz     # about 15 min, 16 GB of RAM
+    python run_criteo.py PATH/criteo-research-uplift-v2.1.csv.gz     # about 15 min
 
 Get the file (311 MB, CC BY-NC-SA 4.0) from https://huggingface.co/datasets/criteo/criteo-uplift.
 """
@@ -95,6 +95,15 @@ def main(path: Path) -> None:
     graded.to_csv(OUT / "planted_bias.csv", index=False)
     step("5. targeting")
     R["targeting"] = {o: criteo.targeting(d, o) for o in ("visit", "conversion")}
+    step("6. added after seeing the results: does the assignment share vary with the features?")
+    M = criteo.modelled_share(d)
+    psi = {o: M[o].pop("psi") for o in ("visit", "conversion")}
+    regraded = criteo.grade(errors.assign(error=errors.estimate - M["visit"]["treated"]["estimate"]))
+    regraded.to_csv(OUT / "planted_bias_posthoc.csv", index=False)
+    R["posthoc"] = {"imbalance_z": criteo.imbalance_z(d), "aipw_modelled_share": M,
+                    "targeting": {o: criteo.targeting(d, o, terms=psi[o]) for o in psi}}
+    for r in R["posthoc"]["targeting"].values():
+        del r["curves"]
     figures(R, graded)
     (OUT / "results.json").write_text(json.dumps(R, indent=1), "utf-8")
     step(f"done -> {OUT}")

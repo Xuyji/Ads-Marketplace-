@@ -73,5 +73,18 @@ def test_planted_bias_hurts_the_naive_estimate_most(big):
     assert seen["AIPW, cross-fitted (DR)"] < seen["Naive difference"] / 5
 
 
+def test_modelled_share_fixes_uneven_assignment(big):
+    """Users with f0 > 0 visit more. Treat them more often and the simple difference is wrong."""
+    drop = (big.treatment == 0) & (big.f0 > 0) & (np.random.default_rng(1).random(len(big)) < .4)
+    d = big[~drop].reset_index(drop=True)
+    y, t = d.visit.to_numpy(dtype="float64"), d.treatment.to_numpy() == 1
+    assert criteo.difference(y, t)["ci_lo"] > .06
+    assert abs(criteo.imbalance_z(d)["f0"]) > 20
+    r = criteo.modelled_share(d, ("visit",))["visit"]
+    for who in ("everyone", "treated"):
+        assert abs(r[who]["estimate"] - .05) < 4 * r[who]["se"]
+    assert r["psi"].mean() == r["everyone"]["estimate"]
+
+
 def test_holm():
     assert criteo.holm([.04, .01]) == pytest.approx([.04, .02])

@@ -161,7 +161,9 @@ def qini(term_sums: np.ndarray, sizes: np.ndarray) -> float:
     return float(np.trapezoid(gain - share * gain[-1], share))
 
 
-def targeting(d: pd.DataFrame, outcome: str, draws: int = 200, bins: int = 200, workers: int = 6) -> dict:
+def targeting(d: pd.DataFrame, outcome: str, draws: int = 200, bins: int = 200, workers: int = 6,
+              terms: np.ndarray | None = None) -> dict:
+    """terms: per-user effect terms for all of d, in place of the ones that assume a constant share."""
     y, t = d[outcome].to_numpy(dtype="float64"), d.treatment.to_numpy() == 1
     idx = np.random.default_rng(SEED).permutation(len(d))
     tr, te = idx[:len(d) // 2], idx[len(d) // 2:]
@@ -170,7 +172,7 @@ def targeting(d: pd.DataFrame, outcome: str, draws: int = 200, bins: int = 200, 
          for arm in (False, True)}
     scores = {"uplift model (T-learner)": m[True] - m[False], "predicted visit rate" if outcome == "visit"
               else f"predicted {outcome} rate": m[False]}
-    terms = gain_terms(y[te], t[te])
+    terms = gain_terms(y[te], t[te]) if terms is None else terms[te]
     where = {}
     for name, score in scores.items():
         rank = np.empty(len(te), dtype="int64")
@@ -199,3 +201,38 @@ def targeting(d: pd.DataFrame, outcome: str, draws: int = 200, bins: int = 200, 
             "share_of_gain": {n: {f"top {q}%": float(c[bins * q // 100] / c[-1]) for q in (10, 30, 50)}
                               for n, c in curves.items()},
             "curves": {n: c.tolist() for n, c in curves.items()}}
+
+
+# 6. Added after seeing the results (see the protocol's last section).
+def modelled_share(d: pd.DataFrame, outcomes: tuple[str, ...] = ("visit", "conversion")) -> dict:
+    """AIPW again, with each user's assignment share modelled from the features, not taken as constant.
+
+    psi averages to the effect on everyone, psi_treated to the effect on the treated."""
+    X, t = d[FEATURES], d.treatment.to_numpy() == 1
+    fold = np.random.default_rng(SEED).integers(0, 2, len(d))
+    e = np.zeros(len(d))
+    for k in (0, 1):
+        e[fold == k] = prob(boosted().fit(X[fold != k], t[fold != k]), X[fold == k])
+    out = {"share_percentiles": dict(zip(("1", "50", "99"), np.percentile(e, [1, 50, 99]).tolist()))}
+    e = np.clip(e, .01, .99)
+    for outcome in outcomes:
+        y = d[outcome].to_numpy(dtype="float64")
+        m = np.zeros((2, len(d)))
+        for k in (0, 1):
+            for arm in (0, 1):
+                train = (fold != k) & (t == bool(arm))
+                m[arm, fold == k] = prob(boosted().fit(X[train], y[train]), X[fold == k])
+        psi = m[1] - m[0] + t * (y - m[1]) / e - ~t * (y - m[0]) / (1 - e)
+        psi_t = (t * (y - m[0]) - ~t * e / (1 - e) * (y - m[0])) / t.mean()
+        att = psi_t.mean()
+        out[outcome] = {"everyone": interval(psi.mean(), psi.std(ddof=1) / np.sqrt(len(d))),
+                        "treated": interval(att, (psi_t - t * att / t.mean()).std(ddof=1) / np.sqrt(len(d))),
+                        "psi": psi}
+    return out
+
+
+def imbalance_z(d: pd.DataFrame) -> dict:
+    """Difference in feature means in standard errors. Pure chance keeps these within about 3."""
+    t = d.treatment.to_numpy() == 1
+    return {f: float(stats.ttest_ind(d[f].to_numpy("float64")[t], d[f].to_numpy("float64")[~t],
+                                     equal_var=False).statistic) for f in FEATURES}

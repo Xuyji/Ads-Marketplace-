@@ -51,4 +51,12 @@ Seed 20261222 everywhere. Null and negative results are published as they come.
 
 ## Changes after the first commit
 
-None.
+*Added after the first full run.* The balance rule in question 1 passed, narrowly (largest difference 0.049,
+limit 0.05). But the simple and the adjusted estimate disagreed by far more than their error allows, which a
+single fair coin-flip can't produce. The limit was too loose for 14 million users. So step 6 was added:
+
+- the imbalance in standard errors;
+- AIPW with each user's assignment share modelled from the features instead of taken as constant;
+- question 4 graded again against that estimate, and question 5 scored again with it.
+
+These are exploratory. The planned results stay as they were, and both are reported.
