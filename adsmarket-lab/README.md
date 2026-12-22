@@ -1,14 +1,21 @@
 # Ads Marketplace Lab
 
+[![CI](https://github.com/Xuyji/Ads-Marketplace-/actions/workflows/ci.yml/badge.svg)](https://github.com/Xuyji/Ads-Marketplace-/actions/workflows/ci.yml)
+
 **A ground-truth simulator of an App Store–style search-ads marketplace, used to grade every experimental, causal, attribution and forecasting method against the known answer.**
 
 In real ads data you never observe the counterfactual, so you can't tell whether your A/B test, your DiD or your attribution model is *right*. Only whether it's *plausible*. This project builds a marketplace where the counterfactual is known exactly: single-slot GSP auctions, cost-per-tap pricing, budget pacing, brand/generic/competitor keywords, and both potential outcomes drawn for every auction. Then it runs the analyses a marketplace data science team actually does and scores each method against the truth.
 
-> All data is simulated. No real Apple data, and no claim about how any real platform works internally.
+It has two parts, reported separately:
+
+1. **The simulator** (most of this page). All of its data is simulated. No real Apple data, and no claim about how any
+   real platform works internally.
+2. **[A study of real randomized ad data](#real-data-14-million-users-from-criteos-ad-tests)**: 14 million users from
+   Criteo's public dataset.
 
 ---
 
-## Headline findings
+## Simulator: headline findings
 
 | # | Finding | Estimate | Truth | Verdict |
 |---|---|---|---|---|
@@ -32,7 +39,25 @@ Full interactive write-up: [`outputs/report.html`](outputs/report.html) (self-co
 
 ---
 
-## How this maps to the role
+## Real data: 14 million users from Criteo's ad tests
+
+Real users, no simulator. The [plan](docs/criteo_protocol.md) was committed before the outcomes were read. Full
+write-up: [`docs/criteo_results.md`](docs/criteo_results.md).
+
+| Question | Result |
+|---|---|
+| Did being eligible for ads raise visits? | Yes, by 0.7 to 1.0 points from 3.8%. Simple difference +1.03 (1.01–1.06), covariate-adjusted +0.74 (0.72–0.76) |
+| Why do those two disagree? | Assignment doesn't behave like one fair coin-flip. My planned balance check passed (0.049, limit 0.05), and its limit was too loose for this many users |
+| How wrong is comparing people who saw ads with people who didn't? | It says +37.9 points. The randomized estimate per exposed user is +28.7 (27.9–29.5) |
+| Which method undoes a bias planted in the data? | All remove most of it. Which is best depends on the benchmark, so there is no winner |
+| Does an uplift model target better than a simple ranking? | No. Visits +0.10 per 1,000 users (−0.09 to +0.32), conversions worse |
+
+Criteo resampled the data, so these are not campaign results or benchmarks. Data: Criteo AI Lab, CC BY-NC-SA 4.0, not
+included here.
+
+---
+
+## Methods and where they live
 
 | Expectation | Where it lives |
 |---|---|
@@ -70,8 +95,8 @@ pip install -r requirements.txt
 python run_all.py            # ~10 min: every study, figures, report, warehouse, CSVs
 python run_all.py --fast     # ~3 min sanity run
 python run_all.py --report-only   # re-render from cached outputs/results.pkl
-python -m pytest -q tests    # 9 tests: auction invariants, CRN, pacing, estimator recovery
-                                  # the AIPW recovery test uses one simulated market and can fail by chance
+python -m pytest -q tests    # 17 tests: 9 for the simulator, 8 for the real-data code on made-up data
+python run_criteo.py PATH/criteo-research-uplift-v2.1.csv.gz   # ~15 min: the real-data study (download it first)
 ```
 
 Outputs land in `outputs/`: `report.html`, `figures/`, `scorecard.csv`, `reserve_test.csv`, `attribution_by_keyword.csv`, `revenue_plan_90d.csv`, `forecast_backtest.csv`, `kpi_weekly.csv`, `budget_health_weekly.csv` and `warehouse.sqlite`.
@@ -83,7 +108,7 @@ Outputs land in `outputs/`: `report.html`, `figures/`, `scorecard.csv`, `reserve
 3. **Geo tests leak too.** Shared budgets cross borders: control geos lost 1.0% revenue when the treated geos improved, which pushes DiD up. Same mechanism as finding 1, at a different unit of randomization.
 4. **Planning model ≠ lowest-WAPE model.** ETS has the best WAPE but a −1.2% bias. The plan uses the unbiased ensemble (WAPE 3.75% vs 3.69%).
 
-## Known limitations
+## Known limitations of the simulator
 
 - **Forecast intervals under-cover:** 71% empirical vs 80% nominal (ensemble). The holiday regime is under-represented in only two years of history. Next step: horizon- and season-specific conformal calibration.
 - **Small AIPW bias on the non-brand estimand** of about +0.4pp across 5 worlds, inside the CI each time. Most likely outcome-model calibration on rare binary installs.
@@ -97,6 +122,7 @@ adlab/
   sim.py            marketplace simulator (auctions, pacing, potential outcomes)
   experiments.py    interference designs, CUPED/power, mSPRT
   causal.py         observational ATT: naive/OLS/IPW/AIPW, overlap, balance
+  criteo.py         real data: effects, planted bias, targeting
   attribution.py    ghost-ads incrementality vs last-tap/view-through
   quasi.py          DiD, event study, synthetic control, Monte Carlo
   forecasting.py    backtests, ensemble, conformal intervals, plan
@@ -104,7 +130,9 @@ adlab/
   metrics.py        SQLite warehouse loader
   report.py         figures + self-contained HTML report
 sql/metrics.sql     governed KPI definitions
-docs/memo.md        executive memo
-tests/test_lab.py
-run_all.py
+docs/memo.md        executive memo (simulator)
+docs/criteo_*.md    real-data plan and results
+tests/
+run_all.py          every simulated study
+run_criteo.py       the real-data study
 ```
