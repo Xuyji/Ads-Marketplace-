@@ -1,0 +1,37 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: adsmarket-lab
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: adsmarket-lab/requirements.txt
+      - run: pip install -r requirements.txt
+      # test_criteo.py uses made-up data with a known answer. The real file is never downloaded here.
+      - run: python -m pytest -q tests
+
+  simulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: adsmarket-lab/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Every simulated study, short version
+        run: python run_all.py --fast

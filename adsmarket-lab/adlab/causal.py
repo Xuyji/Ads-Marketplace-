@@ -41,6 +41,12 @@ def estimate_att(obs: pd.DataFrame, n_folds: int = 2, seed: int = 0) -> dict:
     t = obs.won.to_numpy().astype(bool)
     y = obs.y.to_numpy().astype(float)
     truth = float((obs.p1 - obs.p0)[t].mean())
+    return att_estimates(X, t, y, truth, n_folds, seed)
+
+
+def att_estimates(X: pd.DataFrame, t: np.ndarray, y: np.ndarray, truth: float, n_folds: int = 2,
+                  seed: int = 0) -> dict:
+    """The four estimators on any covariates X, boolean treatment t and binary outcome y."""
     n1 = t.sum()
     rows = []
 

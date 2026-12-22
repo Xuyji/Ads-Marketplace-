@@ -46,13 +46,20 @@ def test_ghost_ads_holdout_share(world):
     assert log.loc[~log.shown, "spend"].sum() == 0
 
 
-def test_aipw_recovers_truth_on_overlap(world):
-    obs = simulate(world, range(4), Policy(), 10000, obs=True).obs
-    full = causal.estimate_att(obs)
-    trimmed = causal.estimate_att(causal.overlap_trimmed(obs, full["e"]))
-    dr = trimmed["table"].iloc[3]
-    assert dr.ci_lo <= trimmed["truth"] <= dr.ci_hi
-    assert full["table"].estimate.iloc[0] > 2 * full["truth"]   # naive is badly confounded
+def test_aipw_recovers_truth_on_overlap():
+    # One 95% interval misses 1 time in 20 by design. With 8 markets, 3 or more misses have a 0.6% chance.
+    overlap, everything, naive = [], [], []
+    for seed in range(1, 9):
+        obs = simulate(make_world(seed=seed, n_cal=5000), range(4), Policy(), 10000, obs=True).obs
+        full = causal.estimate_att(obs)
+        trimmed = causal.estimate_att(causal.overlap_trimmed(obs, full["e"]))
+        for hits, study in ((overlap, trimmed), (everything, full)):
+            dr = study["table"].iloc[3]
+            hits.append(dr.ci_lo <= study["truth"] <= dr.ci_hi)
+        naive.append(full["table"].estimate.iloc[0] / full["truth"])
+    assert sum(overlap) >= 6
+    assert sum(everything) < 6      # without the overlap restriction the same method fails
+    assert np.mean(naive) > 2       # and the naive comparison is badly confounded
 
 
 def test_last_tap_overcredits_brand(world):

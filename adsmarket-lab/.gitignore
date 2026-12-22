@@ -3,3 +3,5 @@ __pycache__/
 outputs/results.pkl
 outputs/warehouse.sqlite
 hist.pkl
+criteo*.csv.gz
+criteo.parquet
