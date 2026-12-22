@@ -54,7 +54,7 @@ Brand-defense ads look like the cheapest installs on the platform, but most of t
 ## 4 · Finance: Q1 revenue plan
 
 - **90-day revenue: P50 $558M, P10 $529M, P90 $594M** (ensemble of damped Holt-Winters and a YoY gradient-boosting model).
-- Backtest over 8 rolling origins: **WAPE 3.8%, bias 0.0%**. We plan on the unbiased ensemble rather than the slightly more accurate but 1.2%-low ETS model.
+- Backtest over 8 rolling origins: **WAPE 3.7%, bias 0.0%**. We plan on the unbiased ensemble rather than the slightly more accurate but 1.2%-low ETS model.
 - **Caveat:** the 80% intervals covered 71% of outcomes out of sample, so treat P10/P90 as optimistic bounds. Fix in progress: season-aware interval calibration.
 
 ## 5 · Leadership: what changes in how we decide

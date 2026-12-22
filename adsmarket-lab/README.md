@@ -15,13 +15,13 @@ In real ads data you never observe the counterfactual, so you can't tell whether
 | 1 | A **query-randomized** A/B test of a higher reserve price overstates revenue lift ~2.3×, because shared advertiser budgets violate SUTVA | +9.5% | +4.1% | ✗ |
 | 1 | A **budget-split** design (each advertiser's budget halved into isolated mini-markets) recovers it | +4.1% (CI covers) | +4.1% | ✓ |
 | 2 | Revenue-max reserve ($0.60) buys +4.0% revenue for −19% advertiser surplus. A guardrailed **$0.25** reserve keeps +2.1% for −5% | — | — | decision |
-| 3 | Naive won-vs-lost auction comparison overstates the effect of an ad **4.4×** | 0.282 | 0.064 | ✗ |
-| 3 | Cross-fitted **AIPW** on the non-brand overlap population (positivity diagnosed and enforced) | 0.0488 (CI covers) | 0.0504 | ✓ |
+| 3 | On **all auctions**, a naive won-vs-lost comparison overstates the effect of an ad **4.4×**; cross-fitted AIPW still misses 2× | 0.282 naive, 0.129 AIPW | 0.064 | ✗ |
+| 3 | On the **non-brand overlap** auctions both recover it. Restricting to auctions that can be compared did the work, not the estimator | 0.0487 naive, 0.0488 AIPW (CI covers) | 0.0504 | ✓ |
 | 4 | **Last-tap attribution** over-credits own-brand keyword ads **4.6×** (CPA $0.37 vs true incremental CPA $1.72) | 0.397 inc/imp | 0.086 | ✗ |
 | 4 | A 10% **ghost-ads holdout** recovers incrementality in every keyword segment | 0.085 (CI covers) | 0.086 | ✓ |
 | 5 | A non-randomized geo launch read as **pre/post** is inflated by holiday seasonality | +19.1% | +8.8% | ✗ |
 | 5 | **DiD / synthetic control** across 8 simulated marketplaces: bias −0.7pp, DiD CI coverage 8/8 | +8.6% | +9.3% | ✓ |
-| 6 | **Revenue forecast** (ETS + YoY-GBM ensemble), 8-origin rolling backtest | WAPE 3.8%, bias 0.0% | — | ✓ |
+| 6 | **Revenue forecast** (ETS + YoY-GBM ensemble), 8-origin rolling backtest | WAPE 3.7%, bias 0.0% | — | ✓ |
 | 7 | **CUPED** removes 77% of variance; power for a 4% lift goes 14% → 50% at 6k advertisers | — | — | ✓ |
 | 7 | **Daily peeking** pushes A/A false positives to 26%; an always-valid **mSPRT** holds 1.9% | — | 5% | ✓ |
 
@@ -71,6 +71,7 @@ python run_all.py            # ~10 min: every study, figures, report, warehouse,
 python run_all.py --fast     # ~3 min sanity run
 python run_all.py --report-only   # re-render from cached outputs/results.pkl
 python -m pytest -q tests    # 9 tests: auction invariants, CRN, pacing, estimator recovery
+                                  # the AIPW recovery test uses one simulated market and can fail by chance
 ```
 
 Outputs land in `outputs/`: `report.html`, `figures/`, `scorecard.csv`, `reserve_test.csv`, `attribution_by_keyword.csv`, `revenue_plan_90d.csv`, `forecast_backtest.csv`, `kpi_weekly.csv`, `budget_health_weekly.csv` and `warehouse.sqlite`.
